@@ -44,7 +44,7 @@ export class SearchAvailableTables {
         table.id,
         slot.value,
       );
-      if (existing.some((r) => r.status === "Confirmed")) {
+      if (existing.some((r) => r.isActive())) {
         occupied.add(table.id);
       }
     }
