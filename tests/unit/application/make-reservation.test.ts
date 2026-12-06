@@ -89,7 +89,7 @@ class FakeReservationRepository implements ReservationRepository {
   async getByCode(): Promise<Reservation | null> {
     throw new Error("not used");
   }
-  async listByDate(): Promise<Reservation[]> {
+  async listByRange(): Promise<Reservation[]> {
     throw new Error("not used");
   }
   async update(): Promise<void> {

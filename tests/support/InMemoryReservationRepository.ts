@@ -24,8 +24,18 @@ export class InMemoryReservationRepository implements ReservationRepository {
   async getByCode(code: string) {
     return this.items.get(code) ?? null;
   }
-  async listByDate(date: string): Promise<Reservation[]> {
-    throw new Error("not implemented: decide timezone handling in FR-6");
+  async listByRange(from: Date, to: Date): Promise<Reservation[]> {
+    return [...this.items.values()]
+      .filter(
+        (r) =>
+          r.slot.start.getTime() >= from.getTime() &&
+          r.slot.start.getTime() < to.getTime(),
+      )
+      .sort(
+        (a, b) =>
+          a.slot.start.getTime() - b.slot.start.getTime() ||
+          a.code.value.localeCompare(b.code.value),
+      );
   }
 
   async listByTableAndRange(tableId: string, slot: TimeSlot) {
