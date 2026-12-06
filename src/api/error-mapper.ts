@@ -86,5 +86,17 @@ export function mapAppError(error: AppError): MappedError {
           },
         },
       };
+    case "TableHasReservations":
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: "TABLE_HAS_RESERVATIONS",
+            message:
+              "This table has reservation records and cannot be deleted. Set it to inactive instead",
+            details: [],
+          },
+        },
+      };
   }
 }

@@ -9,4 +9,6 @@ export interface ReservationRepository {
   listByDate(date: string): Promise<Reservation[]>;
   listByTableAndRange(tableId: string, slot: TimeSlot): Promise<Reservation[]>;
   update(reservation: Reservation): Promise<void>;
+  // the table have any booking records (regardless of status)
+  existsForTable(tableId: string): Promise<boolean>;
 }

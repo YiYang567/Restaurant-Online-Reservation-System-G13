@@ -27,4 +27,7 @@ export class PostgresReservationRepository implements ReservationRepository {
   async update(reservation: Reservation): Promise<void> {
     throw new Error("Not implemented");
   }
+  async existsForTable(tableId: string): Promise<boolean> {
+    throw new Error("Not implemented");
+  }
 }

@@ -37,4 +37,7 @@ export class InMemoryReservationRepository implements ReservationRepository {
   async update(reservation: Reservation) {
     this.items.set(reservation.code.value, reservation);
   }
+  async existsForTable(tableId: string): Promise<boolean> {
+    return [...this.items.values()].some((r) => r.tableId === tableId);
+  }
 }
