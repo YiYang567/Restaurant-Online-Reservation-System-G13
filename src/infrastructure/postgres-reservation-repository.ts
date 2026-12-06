@@ -2,11 +2,10 @@ import type { ReservationRepository } from "../application/reservation-repositor
 import type { Reservation } from "../domain/reservation.js";
 import type { TimeSlot } from "../domain/time-slot.js";
 import { pool } from "./pool.js";
+import type { Result } from "../application/result.js";
 
-export class PostgresReservationRepository
-  implements ReservationRepository
-{
-  async insert(reservation: Reservation): Promise<void> {
+export class PostgresReservationRepository implements ReservationRepository {
+  async insert(reservation: Reservation): Promise<Result<void, "Conflict">> {
     throw new Error("Not implemented");
   }
 
@@ -14,7 +13,7 @@ export class PostgresReservationRepository
     throw new Error("Not implemented");
   }
 
-  async listByDate(date: string): Promise<Reservation[]> {
+  async listByRange(from: Date, to: Date): Promise<Reservation[]> {
     throw new Error("Not implemented");
   }
 
@@ -26,6 +25,9 @@ export class PostgresReservationRepository
   }
 
   async update(reservation: Reservation): Promise<void> {
+    throw new Error("Not implemented");
+  }
+  async existsForTable(tableId: string): Promise<boolean> {
     throw new Error("Not implemented");
   }
 }

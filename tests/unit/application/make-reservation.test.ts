@@ -60,6 +60,7 @@ class FakeTableRepository implements TableRepository {
   async update(): Promise<void> {
     throw new Error("not used");
   }
+
   async delete(): Promise<void> {
     throw new Error("not used");
   }
@@ -88,11 +89,14 @@ class FakeReservationRepository implements ReservationRepository {
   async getByCode(): Promise<Reservation | null> {
     throw new Error("not used");
   }
-  async listByDate(): Promise<Reservation[]> {
+  async listByRange(): Promise<Reservation[]> {
     throw new Error("not used");
   }
   async update(): Promise<void> {
     throw new Error("not used");
+  }
+  async existsForTable(tableId: string): Promise<boolean> {
+    return this.items.some((r) => r.tableId === tableId);
   }
 }
 

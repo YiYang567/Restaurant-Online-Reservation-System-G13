@@ -28,7 +28,9 @@ export class ReservationPolicy {
     private readonly localTime: Intl.DateTimeFormat,
   ) {}
 
-  static create(config: ReservationPolicyConfig): DomainResult<ReservationPolicy> {
+  static create(
+    config: ReservationPolicyConfig,
+  ): DomainResult<ReservationPolicy> {
     const opening = parseTime(config.openingTime);
     const closing = parseTime(config.closingTime);
     if (opening === null || closing === null) {
@@ -38,12 +40,19 @@ export class ReservationPolicy {
       return failure("Closing time must be after opening time");
     }
     if (!isPositiveInteger(config.durationMinutes)) {
-      return failure("Reservation duration must be a positive whole number of minutes");
+      return failure(
+        "Reservation duration must be a positive whole number of minutes",
+      );
     }
     if (!isPositiveInteger(config.maxDaysInAdvance)) {
-      return failure("Advance booking window must be a positive whole number of days");
+      return failure(
+        "Advance booking window must be a positive whole number of days",
+      );
     }
-    if (!Number.isFinite(config.cancellationCutoffHours) || config.cancellationCutoffHours < 0) {
+    if (
+      !Number.isFinite(config.cancellationCutoffHours) ||
+      config.cancellationCutoffHours < 0
+    ) {
       return failure("Cancellation cutoff must be zero or more hours");
     }
     let localTime: Intl.DateTimeFormat;
@@ -81,7 +90,9 @@ export class ReservationPolicy {
       return failure("Reservation time is in the past");
     }
     if (start.getTime() - now.getTime() > this.maxDaysInAdvance * DAY) {
-      return failure(`Reservations can be made at most ${this.maxDaysInAdvance} days in advance`);
+      return failure(
+        `Reservations can be made at most ${this.maxDaysInAdvance} days in advance`,
+      );
     }
     const slot = TimeSlot.startingAt(start, this.durationMinutes);
     if (!slot.ok) {
@@ -109,6 +120,61 @@ export class ReservationPolicy {
       );
     }
     return success(true);
+  }
+  dayRange(date: string): DomainResult<{ from: Date; to: Date }> {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!match) {
+      return failure("Date must be in YYYY-MM-DD format");
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    const day = Number(match[3]);
+
+    const check = new Date(Date.UTC(year, month, day));
+    if (
+      check.getUTCFullYear() !== year ||
+      check.getUTCMonth() !== month ||
+      check.getUTCDate() !== day
+    ) {
+      return failure("Date does not exist");
+    }
+
+    const next = new Date(Date.UTC(year, month, day + 1));
+    const from = this.localMidnight(year, month, day);
+    const to = this.localMidnight(
+      next.getUTCFullYear(),
+      next.getUTCMonth(),
+      next.getUTCDate(),
+    );
+    if (from === null || to === null) {
+      return failure(
+        "Cannot determine the start of the day in the restaurant time zone",
+      );
+    }
+    return success({ from, to });
+  }
+
+  private offsetAt(ms: number): number {
+    const local = this.toLocal(new Date(ms));
+    const [y, m, d] = local.date.split("-").map(Number) as [
+      number,
+      number,
+      number,
+    ];
+    return Date.UTC(y, m - 1, d) + local.minute * MINUTE - ms;
+  }
+
+  private localMidnight(year: number, month: number, day: number): Date | null {
+    const wanted = Date.UTC(year, month, day); // 把"当地 00:00"先当成 UTC 看
+    const firstOffset = this.offsetAt(wanted);
+    let ms = wanted - firstOffset;
+    const secondOffset = this.offsetAt(ms);
+    if (secondOffset !== firstOffset) {
+      ms = wanted - secondOffset;
+    }
+    const local = this.toLocal(new Date(ms));
+    const expected = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    return local.date === expected && local.minute === 0 ? new Date(ms) : null;
   }
 
   // Date and minute-of-day in the restaurant's time zone
