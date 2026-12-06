@@ -1,5 +1,4 @@
-
-import express, {
+﻿import express, {
   type ErrorRequestHandler,
   type Express,
 } from "express";
@@ -33,7 +32,14 @@ export function createApp(deps: AppDependencies): Express {
     res,
     _next,
   ) => {
-    if (error instanceof SyntaxError) {
+    const isInvalidJson =
+      error instanceof SyntaxError &&
+      "status" in error &&
+      error.status === 400 &&
+      "type" in error &&
+      error.type === "entity.parse.failed";
+
+    if (isInvalidJson) {
       res.status(400).json({
         error: {
           code: "INVALID_JSON",
