@@ -1,9 +1,11 @@
-﻿import express, {
-  type ErrorRequestHandler,
-  type Express,
-} from "express";
+﻿import express, { type ErrorRequestHandler, type Express } from "express";
 
-export type AppDependencies = object;
+import type { SearchAvailableTables } from "../application/use-cases/search-available-tables.js";
+import { createAvailabilityRouter } from "./routes/availability.js";
+
+export interface AppDependencies {
+  searchAvailableTables: Pick<SearchAvailableTables, "execute">;
+}
 
 export function createApp(deps: AppDependencies): Express {
   const app = express();
@@ -13,6 +15,12 @@ export function createApp(deps: AppDependencies): Express {
 
   // Parse JSON request bodies
   app.use(express.json());
+
+  // Public availability API
+  app.use(
+    "/api/v1/availability",
+    createAvailabilityRouter(deps.searchAvailableTables),
+  );
 
   // 404 handler
   app.use((_req, res) => {
