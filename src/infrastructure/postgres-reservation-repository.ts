@@ -2,11 +2,10 @@ import type { ReservationRepository } from "../application/reservation-repositor
 import type { Reservation } from "../domain/reservation.js";
 import type { TimeSlot } from "../domain/time-slot.js";
 import { pool } from "./pool.js";
+import type { Result } from "../application/result.js";
 
-export class PostgresReservationRepository
-  implements ReservationRepository
-{
-  async insert(reservation: Reservation): Promise<void> {
+export class PostgresReservationRepository implements ReservationRepository {
+  async insert(reservation: Reservation): Promise<Result<void, "Conflict">> {
     throw new Error("Not implemented");
   }
 
