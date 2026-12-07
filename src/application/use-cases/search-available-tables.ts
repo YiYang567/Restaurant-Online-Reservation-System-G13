@@ -25,7 +25,7 @@ export class SearchAvailableTables {
   async execute(
     input: SearchAvailableTablesInput,
   ): Promise<Result<Table[], AppError>> {
-    // Domain 的 DomainResult -> Application 的 AppError（转换在用例里完成）
+    // Domain 的 DomainResult -> Application's AppError
     const party = PartySize.create(input.partySize);
     if (!party.ok) {
       return err({ kind: "ValidationFailed", details: [party.error] });

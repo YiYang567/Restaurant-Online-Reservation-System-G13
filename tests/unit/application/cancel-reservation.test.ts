@@ -6,8 +6,9 @@ import { FakeNotification } from "../../support/fake-notification.js";
 import { makeReservation, makeSlot } from "../../support/builders.js";
 import { ReservationPolicy } from "../../../src/domain/reservation-policy.js";
 import type { Reservation } from "../../../src/domain/reservation.js";
+import { makePolicy } from "../../support/policy.js";
 
-function makePolicy(): ReservationPolicy {
+/*function makePolicy(): ReservationPolicy {
   const result = ReservationPolicy.create({
     durationMinutes: 120,
     openingTime: "11:00",
@@ -18,7 +19,7 @@ function makePolicy(): ReservationPolicy {
   });
   if (!result.ok) throw new Error(result.error);
   return result.value;
-}
+}*/
 
 describe("CancelReservation", () => {
   const start = "2026-12-02T14:00:00Z";

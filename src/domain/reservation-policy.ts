@@ -165,7 +165,7 @@ export class ReservationPolicy {
   }
 
   private localMidnight(year: number, month: number, day: number): Date | null {
-    const wanted = Date.UTC(year, month, day); // 把"当地 00:00"先当成 UTC 看
+    const wanted = Date.UTC(year, month, day);
     const firstOffset = this.offsetAt(wanted);
     let ms = wanted - firstOffset;
     const secondOffset = this.offsetAt(ms);
