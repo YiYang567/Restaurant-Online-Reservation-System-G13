@@ -2,46 +2,24 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { MakeReservation } from "../../../src/application/use-cases/make-reservation.js";
 import { err, ok, type Result } from "../../../src/application/result.js";
-import type { Clock } from "../../../src/application/clock.js";
-import type { NotificationPort } from "../../../src/application/notification-port.js";
-import type { ReservationCodeGenerator } from "../../../src/application/reservation-code-generator.js";
 import type { ReservationRepository } from "../../../src/application/reservation-repository.js";
 import type { TableRepository } from "../../../src/application/table-repository.js";
 
-import { Reservation } from "../../../src/domain/reservation.js";
-import { ReservationCode } from "../../../src/domain/reservation-code.js";
-import { ReservationPolicy } from "../../../src/domain/reservation-policy.js";
+import type { Reservation } from "../../../src/domain/reservation.js";
 import type { Table } from "../../../src/domain/table.js";
 import type { TimeSlot } from "../../../src/domain/time-slot.js";
 import { BestFitStrategy } from "../../../src/domain/allocation/best-fit-strategy.js";
 
+import { FakeClock } from "../../support/FakeClock.js";
+import { FakeNotification } from "../../support/fake-notification.js";
+import { FixedCodeGenerator } from "../../support/fixed-code-generator.js";
+import { makeTable } from "../../support/builders.js";
+import { makePolicy } from "../../support/policy.js";
+
 const NOW = new Date("2026-06-01T10:00:00Z");
 const START = new Date("2026-06-02T18:00:00Z");
 
-class FakeClock implements Clock {
-  now(): Date {
-    return NOW;
-  }
-}
-
-class FakeCodeGenerator implements ReservationCodeGenerator {
-  private n = 1;
-  generate(): ReservationCode {
-    this.n += 1;
-    // ReservationCode Rules:7 letters + 1 digit = 8 characters
-    return unwrap(ReservationCode.create(`ABCDEFG${this.n}`));
-  }
-}
-
-class FakeNotification implements NotificationPort {
-  confirmed: Reservation[] = [];
-  shouldThrow = false;
-  async reservationConfirmed(reservation: Reservation): Promise<void> {
-    if (this.shouldThrow) throw new Error("smtp down");
-    this.confirmed.push(reservation);
-  }
-  async reservationCancelled(_reservation: Reservation): Promise<void> {}
-}
+const policy = makePolicy({ timeZone: "UTC" });
 
 class FakeTableRepository implements TableRepository {
   constructor(private readonly items: Table[]) {}
@@ -60,6 +38,7 @@ class FakeTableRepository implements TableRepository {
   async update(): Promise<void> {
     throw new Error("not used");
   }
+
   async delete(): Promise<void> {
     throw new Error("not used");
   }
@@ -88,35 +67,18 @@ class FakeReservationRepository implements ReservationRepository {
   async getByCode(): Promise<Reservation | null> {
     throw new Error("not used");
   }
-  async listByDate(): Promise<Reservation[]> {
+  async listByRange(): Promise<Reservation[]> {
     throw new Error("not used");
   }
   async update(): Promise<void> {
     throw new Error("not used");
   }
+  async existsForTable(tableId: string): Promise<boolean> {
+    return this.items.some((r) => r.tableId === tableId);
+  }
 }
 
 //  Table is  interface
-function makeTable(id: string, capacity: number, active = true): Table {
-  return { id, capacity, description: "", active };
-}
-
-function unwrap<T>(result: { ok: boolean; value?: T; error?: unknown }): T {
-  if (!result.ok)
-    throw new Error(`unexpected failure: ${String(result.error)}`);
-  return result.value as T;
-}
-
-const policy = unwrap(
-  ReservationPolicy.create({
-    durationMinutes: 120,
-    openingTime: "11:00",
-    closingTime: "22:00",
-    maxDaysInAdvance: 30,
-    cancellationCutoffHours: 2,
-    timeZone: "UTC",
-  }),
-);
 
 const validInput = {
   customerName: "Alice",
@@ -137,12 +99,11 @@ describe("MakeReservation", () => {
       reservations,
       new BestFitStrategy(),
       policy,
-      new FakeCodeGenerator(),
+      new FixedCodeGenerator(),
       notifications,
-      new FakeClock(),
+      new FakeClock(NOW),
     );
   }
-
   beforeEach(() => {
     reservations = new FakeReservationRepository();
     notifications = new FakeNotification();
@@ -212,8 +173,9 @@ describe("MakeReservation", () => {
     const useCase = build([makeTable("t4", 4)]);
     const first = await useCase.execute(validInput);
     if (!first.ok) throw new Error("setup failed");
-    const cancelled = unwrap(first.value.cancel());
-    reservations.items = [cancelled];
+    const cancelledResult = first.value.cancel();
+    if (!cancelledResult.ok) throw new Error(cancelledResult.error);
+    reservations.items = [cancelledResult.value];
 
     const second = await useCase.execute({
       ...validInput,
@@ -284,7 +246,7 @@ describe("MakeReservation", () => {
   });
 
   it("still succeeds when the notification fails", async () => {
-    notifications.shouldThrow = true;
+    notifications.failWith = new Error("smtp down");
     const useCase = build([makeTable("t4", 4)]);
 
     const result = await useCase.execute(validInput);

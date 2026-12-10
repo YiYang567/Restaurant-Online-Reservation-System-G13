@@ -13,7 +13,7 @@ export class PostgresReservationRepository implements ReservationRepository {
     throw new Error("Not implemented");
   }
 
-  async listByDate(date: string): Promise<Reservation[]> {
+  async listByRange(from: Date, to: Date): Promise<Reservation[]> {
     throw new Error("Not implemented");
   }
 
@@ -25,6 +25,10 @@ export class PostgresReservationRepository implements ReservationRepository {
   }
 
   async update(reservation: Reservation): Promise<void> {
+    throw new Error("Not implemented");
+  }
+
+  async existsForTable(tableId: string): Promise<boolean> {
     throw new Error("Not implemented");
   }
 }
