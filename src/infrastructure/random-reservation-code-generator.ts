@@ -1,12 +1,21 @@
 import { randomInt } from "node:crypto";
+import { ReservationCode } from "../domain/reservation-code.js";
 
 export class RandomReservationCodeGenerator {
-  generate(length = 8): string {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  generate(): ReservationCode {
+    const chars = ReservationCode.ALPHABET;
 
-    return Array.from(
-      { length },
+    const value = Array.from(
+      { length: ReservationCode.LENGTH },
       () => chars[randomInt(chars.length)],
     ).join("");
+
+    const result = ReservationCode.create(value);
+
+    if (!result.ok) {
+      throw new Error("Failed to generate reservation code");
+    }
+
+    return result.value;
   }
 }
