@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+
 import type { ReservationRepository } from "../application/reservation-repository.js";
 import { err, ok, type Result } from "../application/result.js";
 import type { Reservation } from "../domain/reservation.js";
@@ -19,8 +20,11 @@ const INVALID_TEXT_REPRESENTATION = "22P02"; // id is not a valid UUID
 
 const errorCode = (e: unknown): string | undefined => (e as { code?: string }).code;
 
+
 export class PostgresReservationRepository implements ReservationRepository {
   constructor(private readonly pool: Pool = defaultPool) {}
+
+
 
   async insert(reservation: Reservation): Promise<Result<void, "Conflict">> {
     try {
@@ -86,5 +90,6 @@ export class PostgresReservationRepository implements ReservationRepository {
       if (errorCode(error) === INVALID_TEXT_REPRESENTATION) return false;
       throw error;
     }
+
   }
 }
