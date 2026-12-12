@@ -1,195 +1,95 @@
 import type { Pool } from "pg";
 
-import { err, ok, type Result } from "../application/result.js";
 import type { ReservationRepository } from "../application/reservation-repository.js";
-
-import { PartySize } from "../domain/party-size.js";
-import { Reservation } from "../domain/reservation.js";
-import { ReservationCode } from "../domain/reservation-code.js";
+import { err, ok, type Result } from "../application/result.js";
+import type { Reservation } from "../domain/reservation.js";
+import type { TimeSlot } from "../domain/time-slot.js";
 import {
-  RESERVATION_STATUSES,
-  type ReservationStatus,
-} from "../domain/reservation-status.js";
-import { TimeSlot } from "../domain/time-slot.js";
-import type { TimeSlot as TimeSlotType } from "../domain/time-slot.js";
-
-import type { Reservation as ReservationType } from "../domain/reservation.js";
+  reservationFromRow,
+  reservationToParams,
+  type ReservationRow,
+} from "./mappers.js";
 import { pool as defaultPool } from "./pool.js";
 
-interface ReservationRow {
-  code: string;
-  contact_email: string;
-  customer_name: string;
-  party_size: number;
-  table_id: string;
-  start_at: Date | string;
-  end_at: Date | string;
-  status: string;
-}
+const COLUMNS =
+  "code, contact_email, customer_name, party_size, table_id, start_at, end_at, status";
+
+// PostgreSQL error codes
+const EXCLUSION_VIOLATION = "23P01"; // BR-2: constraint no_double_booking
+const INVALID_TEXT_REPRESENTATION = "22P02"; // id is not a valid UUID
+
+const errorCode = (e: unknown): string | undefined => (e as { code?: string }).code;
+
 
 export class PostgresReservationRepository implements ReservationRepository {
   constructor(private readonly pool: Pool = defaultPool) {}
 
-  async insert(
-    reservation: ReservationType,
-  ): Promise<Result<void, "Conflict">> {
+
+
+  async insert(reservation: Reservation): Promise<Result<void, "Conflict">> {
     try {
       await this.pool.query(
-        `INSERT INTO reservations (
-          code,
-          contact_email,
-          customer_name,
-          party_size,
-          table_id,
-          start_at,
-          end_at,
-          status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [
-          reservation.code.value,
-          reservation.contactEmail,
-          reservation.customerName,
-          reservation.partySize.value,
-          reservation.tableId,
-          reservation.slot.start,
-          reservation.slot.end,
-          reservation.status,
-        ],
+        `INSERT INTO reservations (${COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        reservationToParams(reservation),
       );
-
       return ok(undefined);
-    } catch (error: unknown) {
-      if (
-        typeof error === "object" &&
-        error !== null &&
-        "code" in error &&
-        error.code === "23P01"
-      ) {
-        return err("Conflict");
-      }
-
-      throw error;
+    } catch (error) {
+      if (errorCode(error) === EXCLUSION_VIOLATION) return err("Conflict");
+      throw error; // every other database error is unexpected
     }
   }
 
-  async getByCode(code: string): Promise<ReservationType | null> {
+  async getByCode(code: string): Promise<Reservation | null> {
     const result = await this.pool.query<ReservationRow>(
-      `SELECT code, contact_email, customer_name, party_size,
-              table_id, start_at, end_at, status
-       FROM reservations
-       WHERE code = $1`,
-      [code],
+      `SELECT ${COLUMNS} FROM reservations WHERE code = $1`,
+      [code.trim().toUpperCase()],
     );
-
-    const row = result.rows[0];
-
-    return row ? this.toDomain(row) : null;
+    return result.rows[0] ? reservationFromRow(result.rows[0]) : null;
   }
 
-  async listByRange(from: Date, to: Date): Promise<ReservationType[]> {
+  // Reservations that START inside [from, to), ordered for the daily list (FR-6)
+  async listByRange(from: Date, to: Date): Promise<Reservation[]> {
     const result = await this.pool.query<ReservationRow>(
-      `SELECT code, contact_email, customer_name, party_size,
-              table_id, start_at, end_at, status
-       FROM reservations
-       WHERE start_at < $2 AND end_at > $1
+      `SELECT ${COLUMNS} FROM reservations
+       WHERE start_at >= $1 AND start_at < $2
        ORDER BY start_at, code`,
       [from, to],
     );
-
-    return result.rows.map((row) => this.toDomain(row));
+    return result.rows.map(reservationFromRow);
   }
 
-  async listByTableAndRange(
-    tableId: string,
-    slot: TimeSlotType,
-  ): Promise<ReservationType[]> {
+  // All reservations (any status) of the table that overlap the slot.
+  // Half-open overlap, same as TimeSlot.overlaps: 18-20 and 20-22 do not overlap.
+  // The caller filters with isActive().
+  async listByTableAndRange(tableId: string, slot: TimeSlot): Promise<Reservation[]> {
     const result = await this.pool.query<ReservationRow>(
-      `SELECT code, contact_email, customer_name, party_size,
-              table_id, start_at, end_at, status
-       FROM reservations
-       WHERE table_id = $1
-         AND start_at < $3
-         AND end_at > $2
-       ORDER BY start_at, code`,
+      `SELECT ${COLUMNS} FROM reservations
+       WHERE table_id = $1 AND start_at < $3 AND end_at > $2`,
       [tableId, slot.start, slot.end],
     );
-
-    return result.rows.map((row) => this.toDomain(row));
+    return result.rows.map(reservationFromRow);
   }
 
-  async update(reservation: ReservationType): Promise<void> {
-    await this.pool.query(
-      `UPDATE reservations
-       SET contact_email = $2,
-           customer_name = $3,
-           party_size = $4,
-           table_id = $5,
-           start_at = $6,
-           end_at = $7,
-           status = $8
-       WHERE code = $1`,
-      [
-        reservation.code.value,
-        reservation.contactEmail,
-        reservation.customerName,
-        reservation.partySize.value,
-        reservation.tableId,
-        reservation.slot.start,
-        reservation.slot.end,
-        reservation.status,
-      ],
-    );
+  // Only the status can change on an existing reservation (immutable otherwise)
+  async update(reservation: Reservation): Promise<void> {
+    await this.pool.query(`UPDATE reservations SET status = $2 WHERE code = $1`, [
+      reservation.code.value,
+      reservation.status,
+    ]);
   }
 
+  // Any status counts (used before deleting a table)
   async existsForTable(tableId: string): Promise<boolean> {
-    const result = await this.pool.query<{ exists: boolean }>(
-      `SELECT EXISTS (
-        SELECT 1
-        FROM reservations
-        WHERE table_id = $1
-      ) AS exists`,
-      [tableId],
-    );
-
-    return result.rows[0]?.exists ?? false;
-  }
-
-  private toDomain(row: ReservationRow): ReservationType {
-    const code = ReservationCode.create(row.code);
-
-    if (!code.ok) {
-      throw new Error(`Invalid reservation code in database: ${row.code}`);
+    try {
+      const result = await this.pool.query<{ found: boolean }>(
+        `SELECT EXISTS (SELECT 1 FROM reservations WHERE table_id = $1) AS found`,
+        [tableId],
+      );
+      return result.rows[0]?.found ?? false;
+    } catch (error) {
+      if (errorCode(error) === INVALID_TEXT_REPRESENTATION) return false;
+      throw error;
     }
 
-    const partySize = PartySize.create(row.party_size);
-
-    if (!partySize.ok) {
-      throw new Error(`Invalid party size in database: ${row.party_size}`);
-    }
-
-    if (!(RESERVATION_STATUSES as readonly string[]).includes(row.status)) {
-      throw new Error(`Invalid reservation status in database: ${row.status}`);
-    }
-
-    const start =
-      row.start_at instanceof Date ? row.start_at : new Date(row.start_at);
-
-    const end = row.end_at instanceof Date ? row.end_at : new Date(row.end_at);
-
-    const slot = TimeSlot.create(start, end);
-
-    if (!slot.ok) {
-      throw new Error(`Invalid time slot in reservation: ${row.code}`);
-    }
-
-    return new Reservation({
-      code: code.value,
-      contactEmail: row.contact_email,
-      customerName: row.customer_name,
-      partySize: partySize.value,
-      tableId: row.table_id,
-      slot: slot.value,
-      status: row.status as ReservationStatus,
-    });
   }
 }
