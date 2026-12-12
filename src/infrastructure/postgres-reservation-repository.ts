@@ -48,7 +48,7 @@ export class PostgresReservationRepository implements ReservationRepository {
     const result = await this.pool.query<ReservationRow>(
       `SELECT ${COLUMNS} FROM reservations
        WHERE start_at >= $1 AND start_at < $2
-       ORDER BY start_at, table_id`,
+       ORDER BY start_at, code`,
       [from, to],
     );
     return result.rows.map(reservationFromRow);
