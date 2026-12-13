@@ -167,10 +167,11 @@ Errors have the form `{"error":{"code":"...","message":"...","details":[]}}`.
 
 | Status | Codes |
 | --- | --- |
-| 400 | `VALIDATION_FAILED`, `INVALID_DATE_TIME`, `INVALID_JSON` |
+| 400 | `VALIDATION_FAILED`, `INVALID_DATE_TIME`, `INVALID_JSON`, `BAD_REQUEST` |
 | 401 / 403 | `UNAUTHORIZED` / `FORBIDDEN` |
 | 404 | `NOT_FOUND` |
 | 409 | `NO_TABLE_AVAILABLE`, `ILLEGAL_STATUS_TRANSITION`, `TABLE_HAS_RESERVATIONS` |
+| 413 | `PAYLOAD_TOO_LARGE` |
 | 422 | `INVALID_TIME` |
 | 500 | `INTERNAL_SERVER_ERROR` |
 
@@ -215,8 +216,7 @@ The default connection is `postgresql://user:password@localhost:5432/reservation
 
 **Current technical limitations**
 
-- A request body over about 100 KB, a null character in the customer name, or a badly encoded URL returns `500` instead of a `4xx` status.
-- Customer name and e-mail have no explicit maximum length in the API validation.
+- The contact e-mail has no explicit maximum length in the API validation.
 - Two simultaneous status changes to the same reservation can both succeed; the later one overwrites the earlier one.
 - Staff can mark a reservation as completed or no-show before its start time.
 - Deactivating a table or reducing its capacity does not change existing reservations.
