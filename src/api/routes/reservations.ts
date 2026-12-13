@@ -9,9 +9,17 @@ import { mapAppError } from "../error-mapper.js";
 import { createValidationMiddleware } from "../middleware/validation.js";
 import { parseRestaurantDateTime } from "../restaurant-date-time.js";
 
+// Rejects control characters such as \u0000, which PostgreSQL cannot store
+const NO_CONTROL_CHARS = /^\P{Cc}*$/u;
+
 const createReservationSchema = z.object({
   body: z.object({
-    customerName: z.string().trim().min(1),
+    customerName: z
+      .string()
+      .max(100)
+      .regex(NO_CONTROL_CHARS, "Control characters are not allowed")
+      .trim()
+      .min(1),
     contactEmail: z.string().email(),
     partySize: z.number().int().positive(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
