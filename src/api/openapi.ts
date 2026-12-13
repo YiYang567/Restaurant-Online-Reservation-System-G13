@@ -191,8 +191,8 @@ export const openApiDocument = {
             },
           },
           "400": errorResponse,
-          "409": {
-            description: "No table available",
+          "422": {
+            description: "Invalid reservation time",
             content: {
               "application/json": {
                 schema: {
@@ -200,8 +200,8 @@ export const openApiDocument = {
                 },
                 example: {
                   error: {
-                    code: "NO_TABLE_AVAILABLE",
-                    message: "No table available for the requested time",
+                    code: "INVALID_TIME",
+                    message: "Reservation must be within opening hours",
                     details: [],
                   },
                 },
@@ -411,6 +411,24 @@ export const openApiDocument = {
           "403": forbiddenResponse,
           "404": notFoundResponse,
           "409": errorResponse,
+          "422": {
+            description: "Cancellation deadline has passed",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+                example: {
+                  error: {
+                    code: "INVALID_TIME",
+                    message:
+                      "Reservations can only be cancelled more than 2 hours before the start",
+                    details: [],
+                  },
+                },
+              },
+            },
+          },
           "500": serverErrorResponse,
         },
       },
