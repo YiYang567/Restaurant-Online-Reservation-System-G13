@@ -162,6 +162,35 @@ describe("Express application", () => {
     expect(response.body.error.details).toEqual([]);
   });
 
+  it("should return 413 for a too large request body", async () => {
+    const response = await request(successApp)
+      .post("/api/v1/reservations")
+      .send({ customerName: "x".repeat(200_000) });
+
+    expect(response.status).toBe(413);
+  });
+
+  it("should return 400 for a badly encoded URL", async () => {
+    const response = await request(successApp).get("/api/v1/reservations/%E0%A4%A");
+
+    expect(response.status).toBe(400);
+  });
+
+  it.each(["x".repeat(101), "a\u0000b"])(
+    "should return 400 for an invalid customer name",
+    async (customerName) => {
+      const response = await request(successApp).post("/api/v1/reservations").send({
+        customerName,
+        contactEmail: "anna@example.com",
+        partySize: 2,
+        date: "2026-12-20",
+        time: "18:00",
+      });
+
+      expect(response.status).toBe(400);
+    },
+  );
+
   it("should return 400 for invalid JSON", async () => {
     const response = await request(successApp)
       .post("/unknown")

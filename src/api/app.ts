@@ -133,6 +133,22 @@ export function createApp(deps: AppDependencies): Express {
       return;
     }
 
+    // Errors raised by Express itself (body too large, bad URL encoding, ...)
+    // carry their own 4xx status: they are client errors, not server faults.
+    const status = (error as { status?: unknown } | null)?.status;
+
+    if (typeof status === "number" && status >= 400 && status < 500) {
+      res.status(status).json({
+        error: {
+          code: status === 413 ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST",
+          message:
+            status === 413 ? "Request body is too large" : "Invalid request",
+          details: [],
+        },
+      });
+      return;
+    }
+
     console.error("Unhandled API error:", error);
 
     res.status(500).json({

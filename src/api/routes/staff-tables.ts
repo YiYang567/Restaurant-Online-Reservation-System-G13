@@ -14,9 +14,14 @@ import { mapAppError } from "../error-mapper.js";
 import { createStaffAuthMiddleware } from "../middleware/auth.js";
 import { createValidationMiddleware } from "../middleware/validation.js";
 
+const descriptionSchema = z
+  .string()
+  .max(TABLE_DESCRIPTION_MAX_LENGTH)
+  .regex(/^\P{Cc}*$/u, "Control characters are not allowed");
+
 const tableFieldsSchema = {
   capacity: z.number().int().min(1).max(PartySize.MAX),
-  description: z.string().max(TABLE_DESCRIPTION_MAX_LENGTH).optional(),
+  description: descriptionSchema.optional(),
   active: z.boolean().optional(),
 };
 
@@ -36,7 +41,7 @@ const updateTableSchema = z.object({
   }),
   body: z.object({
     capacity: z.number().int().min(1).max(PartySize.MAX),
-    description: z.string().max(TABLE_DESCRIPTION_MAX_LENGTH),
+    description: descriptionSchema,
     active: z.boolean(),
   }),
 });
